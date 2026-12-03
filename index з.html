@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Foundly: things find their owners</title>
+<meta name="description" content="Foundly uses AI to match lost and found items from photos and descriptions.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M14 4h36l10 12v44H4V16z' fill='%23F6DE97' stroke='%23172033' stroke-width='4'/%3E%3Ccircle cx='32' cy='16' r='5' fill='none' stroke='%23172033' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EAF0F6; --paper:#FFFFFF; --tag:#F6DE97; --tag-edge:#D9B95A;
+  --ink:#172033; --muted:#556074; --line:#CFD8E3;
+  --lost:#D93A41; --lost-soft:#FDE6E6; --found:#0B8A62; --found-soft:#DDF4EA;
+  --primary:#2448D8; --primary-ink:#fff; --focus:#FFB400;
+  --r-s:8px; --r-m:14px;
+  --display:"Bricolage Grotesque", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
+img{max-width:100%;display:block}
+a{color:var(--primary)}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0 0 .4em;letter-spacing:-.01em}
+h1{font-size:clamp(2.2rem,5.4vw,3.9rem);font-weight:800}
+h2{font-size:clamp(1.5rem,3vw,2rem);font-weight:750}
+h3{font-size:1.15rem;font-weight:700}
+p{margin:0 0 .8em}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+.hidden{display:none!important}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:30;background:rgba(234,240,246,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:18px;height:62px}
+.logo{display:flex;align-items:center;gap:9px;font:800 1.45rem var(--display);color:var(--ink);text-decoration:none;letter-spacing:-.02em}
+.logo svg{width:26px;height:26px}
+.nav{display:flex;gap:4px;margin-left:auto;align-items:center}
+.nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:var(--r-s);font-weight:700;font-size:.95rem;position:relative;display:flex;align-items:center;gap:6px}
+.nav a:hover{background:#dde6f0}
+.nav a.on{background:var(--ink);color:#fff}
+.nav .ico{display:none}
+.badge{background:var(--lost);color:#fff;border-radius:99px;font-size:.72rem;min-width:19px;height:19px;padding:0 5px;display:inline-grid;place-items:center}
+.who{display:flex;align-items:center;gap:8px;margin-left:8px}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--tag);border:2px solid var(--ink);display:grid;place-items:center;font:800 .9rem var(--display)}
+@media (max-width:760px){
+  .nav{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));margin:0;z-index:40}
+  .nav a{flex-direction:column;gap:1px;font-size:.72rem;padding:5px 6px}
+  .nav a.on{background:none;color:var(--primary)}
+  .nav .ico{display:block;font-size:1.25rem;line-height:1}
+  .nav .badge{position:absolute;top:0;right:4px}
+  .top{backdrop-filter:none;background:var(--bg)}
+  body{padding-bottom:78px}
+  .who{margin-left:auto}
+}
+
+/* buttons & forms */
+.btn{appearance:none;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:700 1rem var(--body);padding:11px 18px;border-radius:var(--r-s);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+.btn:hover{background:#f4f7fb}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:#1c3bb5}
+.btn.lost{background:var(--lost);border-color:var(--lost);color:#fff}
+.btn.found{background:var(--found);border-color:var(--found);color:#fff}
+.btn.ghost{border-color:transparent;background:none}
+.btn.small{min-height:36px;padding:6px 12px;font-size:.9rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+label{display:block;font-weight:700;margin:0 0 6px}
+.field{margin-bottom:16px}
+.hint{font-size:.86rem;color:var(--muted);margin-top:4px}
+input[type=text],input[type=password],input[type=date],input[type=search],select,textarea{width:100%;font:inherit;color:inherit;padding:11px 12px;border:2px solid var(--line);border-radius:var(--r-s);background:#fff}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:none}
+textarea{min-height:96px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-m);padding:22px}
+.seg{display:inline-flex;background:#dfe7f0;border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;font:700 .95rem var(--body);padding:8px 14px;border-radius:8px;cursor:pointer;color:var(--ink)}
+.seg button.on{background:#fff;box-shadow:0 1px 0 var(--line)}
+.err{background:var(--lost-soft);color:#8f1d22;border-radius:var(--r-s);padding:10px 12px;margin:10px 0}
+.ok{background:var(--found-soft);color:#05573d;border-radius:var(--r-s);padding:10px 12px;margin:10px 0}
+
+/* the tag — Foundly's signature element */
+.rail{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:34px 22px;padding-top:18px}
+.tagwrap{position:relative;filter:drop-shadow(0 2px 0 rgba(23,32,51,.18));text-decoration:none;color:inherit;display:block}
+.tagwrap::before{content:"";position:absolute;left:50%;top:-22px;width:2px;height:30px;background:#9AA6B6;transform:rotate(8deg);transform-origin:bottom}
+.tag{position:relative;background:var(--paper);clip-path:polygon(22% 0,78% 0,100% 9%,100% 100%,0 100%,0 9%);padding:30px 14px 14px;min-height:100%}
+.tag.found{background:var(--tag)}
+.tag::before{content:"";position:absolute;left:50%;top:11px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px rgba(23,32,51,.35)}
+.tagwrap:hover .tag{transform:rotate(-1deg)}
+.tag .pic{aspect-ratio:4/3;border-radius:6px;overflow:hidden;background:#f3f5f8;display:grid;place-items:center;font-size:3.2rem;margin-bottom:10px}
+.tag.found .pic{background:#fbefc6}
+.tag .pic img{width:100%;height:100%;object-fit:cover}
+.tag h3{font-size:1.05rem;margin:4px 0 4px}
+.tag .meta{font-size:.84rem;color:var(--muted)}
+.kind{display:inline-block;font:700 .78rem var(--body);padding:2px 9px;border-radius:99px}
+.kind.lost{background:var(--lost-soft);color:var(--lost)}
+.kind.found{background:#fff3c9;color:#6d5200;border:1px solid var(--tag-edge)}
+.kind.returned{background:var(--found-soft);color:var(--found)}
+.pct{position:absolute;right:10px;top:34px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:800 1.05rem var(--display);color:var(--found);background:#fff;border:3px solid currentColor;transform:rotate(-10deg)}
+.pct.mid{color:#B26B00}.pct.low{color:#7B8494}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding:46px 0 30px}
+.hero p.lead{font-size:1.2rem;color:var(--muted);max-width:34ch}
+@media (max-width:860px){.hero{grid-template-columns:1fr;padding-top:26px}}
+.duo{position:relative;height:440px}
+.duo .tagwrap{position:absolute;width:52%}
+.duo .t1{left:0;top:40px;transform:rotate(-5deg)}
+.duo .t2{right:0;top:190px;transform:rotate(4deg)}
+.duo .tag{padding-bottom:18px}
+.duo .tag p{font-size:.95rem;margin:6px 0 0}
+.duo svg.thread{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stamp{position:absolute;left:50%;top:6px;transform:translateX(-50%) rotate(-8deg);width:112px;height:112px;border-radius:50%;border:4px solid var(--found);color:var(--found);background:rgba(255,255,255,.9);display:grid;place-items:center;text-align:center;font:800 2rem/1 var(--display);z-index:3}
+.stamp small{display:block;font:700 .8rem var(--body);margin-top:2px}
+@media (prefers-reduced-motion:no-preference){
+  .stamp{animation:stamp .5s .6s both cubic-bezier(.2,1.6,.4,1)}
+  @keyframes stamp{from{transform:translateX(-50%) rotate(-30deg) scale(2.2);opacity:0}}
+}
+@media (max-width:520px){
+  .duo{height:400px}.duo .tagwrap{width:60%}.duo .t2{top:175px}.duo .tag p{font-size:.85rem}
+  .stamp{width:92px;height:92px;font-size:1.6rem;left:62%}
+  .rail{grid-template-columns:1fr 1fr;gap:28px 12px}
+  .tag{padding:26px 9px 10px}.tag .pic{font-size:2.4rem}.tag h3{font-size:.95rem}.tag .meta{font-size:.78rem}
+  .pct{width:46px;height:46px;font-size:.85rem;right:4px}
+}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:26px 0 40px;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;border-top:3px solid var(--ink);padding-top:10px}
+.steps li::before{content:counter(s);font:800 1.4rem var(--display);display:block}
+.steps b{display:block;margin-bottom:2px}
+@media (max-width:760px){.steps{grid-template-columns:1fr 1fr}}
+
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 6px}
+.toolbar input[type=search]{max-width:280px}
+.toolbar select{width:auto}
+section.block{padding:26px 0 48px}
+
+/* item page */
+.itemgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:30px;padding:28px 0}
+@media (max-width:820px){.itemgrid{grid-template-columns:1fr}}
+.bigpic{border-radius:var(--r-m);overflow:hidden;background:#fff;border:1px solid var(--line);aspect-ratio:4/3;display:grid;place-items:center;font-size:6rem}
+.bigpic img{width:100%;height:100%;object-fit:cover}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0}
+.facts dt{color:var(--muted)}.facts dd{margin:0;font-weight:700}
+.aibox{border-left:4px solid var(--primary);background:#eef2ff;padding:10px 14px;border-radius:0 var(--r-s) var(--r-s) 0;margin:12px 0}
+.matches{display:grid;gap:14px}
+.match{display:grid;grid-template-columns:110px 1fr;gap:16px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-m);padding:14px;align-items:start}
+.match .thumb{text-decoration:none;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#f3f5f8;display:grid;place-items:center;font-size:2.6rem}
+.match .thumb img{width:100%;height:100%;object-fit:cover}
+.match h3 a{color:var(--ink)}
+.bigpct{font:800 2rem var(--display);color:var(--found);float:right;margin-left:12px}
+.bigpct.mid{color:#B26B00}.bigpct.low{color:#7B8494}
+.why{display:grid;grid-template-columns:150px 1fr 40px;gap:4px 10px;align-items:center;font-size:.85rem;margin:8px 0 10px}
+.bar{height:8px;background:#e3e9f0;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--primary);border-radius:99px}
+@media (max-width:520px){.match{grid-template-columns:72px 1fr}.why{grid-template-columns:110px 1fr 36px}}
+
+/* progress */
+.progress{height:10px;background:#dfe7f0;border-radius:99px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;width:0;background:var(--primary);transition:width .2s}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:#fff;border:2px solid var(--line);border-radius:99px;padding:4px 12px;font-weight:700;font-size:.9rem}
+.chip span{color:var(--muted);font-weight:400;margin-left:4px}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(23,32,51,.55);display:grid;place-items:center;z-index:60;padding:16px}
+.modal .box{background:#fff;border-radius:var(--r-m);max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:22px}
+.modal .box.wide{max-width:820px}
+.editor canvas{width:100%;height:auto;border-radius:10px;touch-action:none;background:#000;cursor:crosshair}
+
+/* inbox & chat */
+.claim{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-m);padding:16px;margin-bottom:12px}
+.claim .q{background:#f4f7fb;border-radius:var(--r-s);padding:10px 12px;margin:8px 0}
+.status{font-weight:700;font-size:.85rem}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 62px);max-height:900px}
+@media (max-width:760px){.chat{height:calc(100vh - 62px - 78px)}}
+.chathead{padding:14px 0;border-bottom:1px solid var(--line)}
+.msgs{flex:1;overflow:auto;padding:16px 0;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;padding:9px 13px;border-radius:16px;background:#fff;border:1px solid var(--line);align-self:flex-start;white-space:pre-wrap;word-wrap:break-word}
+.msg.me{align-self:flex-end;background:var(--primary);color:#fff;border-color:var(--primary)}
+.msg .t{display:block;font-size:.72rem;opacity:.7;margin-top:2px}
+.sys{align-self:center;font-size:.85rem;color:var(--muted);text-align:center;max-width:90%}
+.composer{display:flex;gap:8px;padding:10px 0 14px}
+.composer input{flex:1}
+
+/* demo / stats */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:720px){.vs{grid-template-columns:1fr}}
+.result{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+@media (max-width:720px){.result{grid-template-columns:1fr}}
+.score{font:800 3.4rem/1 var(--display)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0 28px}
+@media (max-width:760px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-m);padding:16px}
+.kpi b{display:block;font:800 2.2rem/1.05 var(--display)}
+.hbars{display:grid;grid-template-columns:minmax(110px,170px) 1fr 34px;gap:8px 12px;align-items:center}
+.hbars .bar{height:14px}
+.cols{display:flex;align-items:flex-end;gap:4px;height:140px;border-bottom:1px solid var(--line);padding-top:10px}
+.cols div{flex:1;background:var(--primary);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.cols div span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:.72rem;color:var(--muted)}
+.collabels{display:flex;gap:4px;font-size:.7rem;color:var(--muted)}
+.collabels span{flex:1;text-align:center}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:760px){.twocol{grid-template-columns:1fr}}
+.empty{padding:30px;text-align:center;border:2px dashed var(--line);border-radius:var(--r-m);color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:80;max-width:90vw}
+footer{padding:30px 0 40px;color:var(--muted);font-size:.88rem}
+.prose{max-width:68ch}
+.prose li{margin-bottom:8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#/" aria-label="Foundly home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 4h36l10 12v44H4V16z" fill="#F6DE97" stroke="#172033" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="16" r="5" fill="#EAF0F6" stroke="#172033" stroke-width="4"/></svg>
+      Foundly
+    </a>
+    <nav class="nav" id="nav"></nav>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<main id="app"></main>
+<div id="modal-root"></div>
+
+<script type="module">
+// =====================================================================
+//  CONFIG: paste your Supabase project URL and anon (public) key here
+// =====================================================================
+const SUPABASE_URL = 'https://qiowquwcprmkrplsyfzu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_xLO4-YOu3xEQ1rKpWFKpmg_A1QcPbMi';
+
+const params = new URLSearchParams(location.search);
+const MOCK = params.has('mock');
+const MOCK_AI = params.has('mockai');
+const DEMO_PASSWORD = 'foundly-demo-2026';
+const EMAIL_DOMAIN = 'foundly.app';
+const MODEL_ID = 'Xenova/clip-vit-base-patch32';
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+
+// ---------------------------------------------------------------------
+//  Vocabulary
+// ---------------------------------------------------------------------
+const CATS = [
+  ['earbuds','Earbuds','🎧','wireless earbuds or an earbuds case'],
+  ['headphones','Headphones','🎧','over-ear headphones'],
+  ['phone','Phone','📱','a smartphone'],
+  ['keys','Keys','🔑','a set of keys'],
+  ['wallet','Wallet','👛','a wallet or a purse'],
+  ['backpack','Backpack','🎒','a backpack'],
+  ['bag','Bag','👜','a handbag or a tote bag'],
+  ['bottle','Water bottle','🧴','a water bottle'],
+  ['glasses','Glasses','👓','glasses or a glasses case'],
+  ['watch','Watch','⌚','a wristwatch'],
+  ['jewelry','Jewelry','💍','jewelry like a ring, bracelet or necklace'],
+  ['clothing','Clothing','🧥','a jacket, hoodie or sweater'],
+  ['hat','Hat or cap','🧢','a hat or a cap'],
+  ['shoes','Shoes','👟','shoes or sneakers'],
+  ['umbrella','Umbrella','☂️','an umbrella'],
+  ['notebook','Book or notebook','📓','a book or a notebook'],
+  ['stationery','Pencil case','✏️','a pencil case or pens'],
+  ['calculator','Calculator','🧮','a calculator'],
+  ['laptop','Laptop or tablet','💻','a laptop or a tablet'],
+  ['charger','Charger or cable','🔌','a phone charger or a cable'],
+  ['card','Card or ID','🪪','an ID card or a bank card'],
+  ['toy','Toy','🧸','a toy or a plush keychain'],
+  ['sports','Sports gear','⚽','a ball or sports equipment'],
+  ['other','Other','📦','a small object'],
+];
+const CAT = Object.fromEntries(CATS.map(([k,l,e,p]) => [k,{key:k,label:l,emoji:e,prompt:p}]));
+const RELATED = [['earbuds','headphones'],['backpack','bag'],['notebook','stationery','calculator'],['clothing','hat','shoes'],['phone','laptop','charger'],['wallet','card'],['watch','jewelry']];
+const ZONES = [
+  ['school-classroom','School: classroom'],['school-gym','School: gym or sports hall'],['school-cafeteria','School: cafeteria'],
+  ['school-library','School: library'],['school-hallway','School: hallway or lockers'],['school-yard','School yard'],
+  ['transport','Bus or public transport'],['park','Park'],['mall','Shopping mall'],['cafe','Café or restaurant'],
+  ['street','Street'],['sports-club','Sports club'],['other','Other place'],
+];
+const ZONE = Object.fromEntries(ZONES);
+const COLORS = ['black','white','grey','silver','red','orange','yellow','green','blue','purple','pink','brown','beige','gold'];
+const MATERIALS = ['plastic','metal','leather','fabric','glass','paper','rubber'];
+const FEATURES = [
+  ['with stickers on it','with stickers'],['with a keychain attached','with a keychain'],['with a printed logo','with a logo'],
+  ['with a colorful pattern','with a pattern'],['with a name written on it','with writing on it'],['in a protective case','in a case'],
+];
+const CITIES = ['Almaty','Astana','Shymkent','Karaganda','Aktobe','Taraz','Pavlodar','Oskemen','Semey','Atyrau','Kostanay','Kyzylorda','Aktau','Turkestan'];
+
+// ---------------------------------------------------------------------
+//  Helpers
+// ---------------------------------------------------------------------
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const app = $('#app');
+function toast(msg, ms=2600){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.append(t); setTimeout(()=>t.remove(), ms); }
+function ago(d){
+  const days = Math.round((Date.now() - new Date(d).getTime()) / 864e5);
+  if (days <= 0) return 'today'; if (days === 1) return 'yesterday';
+  if (days < 30) return days + ' days ago';
+  return new Date(d).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+}
+function errMsg(e){ return (e && (e.message || e.error_description || e.msg)) || String(e); }
+function catOf(k){ return CAT[k] || CAT.other; }
+function pctClass(p){ return p >= 70 ? '' : p >= 45 ? 'mid' : 'low'; }
+function picHTML(it, cls=''){ return it.photo_url ? `<img src="${esc(it.photo_url)}" alt="${esc(it.title)}" loading="lazy" crossorigin="anonymous">` : `<span aria-hidden="true">${catOf(it.category).emoji}</span>`; }
+function kindPill(it){ return it.status === 'returned' ? '<span class="kind returned">Returned</span>' : `<span class="kind ${it.kind}">${it.kind === 'lost' ? 'Lost' : 'Found'}</span>`; }
+function placeText(it){ return [ZONE[it.zone] || 'Other place', it.city].filter(Boolean).join(', '); }
+
+// ---------------------------------------------------------------------
+//  AI: CLIP running in the browser (transformers.js)
+// ---------------------------------------------------------------------
+const AI = {
+  st: null, loading: null, labelEmb: null, listeners: new Set(), progress: 0,
+  onProgress(fn){ this.listeners.add(fn); fn(this.progress, this.st ? 'ready' : 'loading'); return () => this.listeners.delete(fn); },
+  emit(p, state){ this.progress = p; this.listeners.forEach(f => f(p, state)); },
+  get ready(){ return !!this.st; },
+  load(){
+    if (this.loading) return this.loading;
+    if (MOCK_AI) { this.st = {mock:true}; this.emit(1,'ready'); return this.loading = Promise.resolve(); }
+    this.loading = (async () => {
+      const T = await import(TRANSFORMERS_URL);
+      const files = {};
+      const cb = e => {
+        if (e.status === 'progress' && e.total) { files[e.file] = [e.loaded, e.total]; }
+        if (e.status === 'done' && files[e.file]) { files[e.file][0] = files[e.file][1]; }
+        const v = Object.values(files); const l = v.reduce((s,x)=>s+x[0],0), t = v.reduce((s,x)=>s+x[1],0);
+        // model files total ≈ 155 MB; until all files are announced use that as denominator
+        this.emit(Math.min(.99, l / Math.max(t, 150e6)), 'loading');
+      };
+      const opt = { dtype: 'q8', progress_callback: cb };
+      const [tokenizer, processor, textModel, visionModel] = await Promise.all([
+        T.AutoTokenizer.from_pretrained(MODEL_ID, {progress_callback: cb}),
+        T.AutoProcessor.from_pretrained(MODEL_ID, {progress_callback: cb}),
+        T.CLIPTextModelWithProjection.from_pretrained(MODEL_ID, opt),
+        T.CLIPVisionModelWithProjection.from_pretrained(MODEL_ID, opt),
+      ]);
+      this.st = { T, tokenizer, processor, textModel, visionModel };
+      this.emit(1, 'ready');
+    })().catch(e => { this.loading = null; this.emit(0, 'error'); throw e; });
+    return this.loading;
+  },
+  norm(v){ let s=0; for (const x of v) s += x*x; s = Math.sqrt(s) || 1; return Array.from(v, x => x/s); },
+  async embedTexts(texts){
+    await this.load();
+    if (this.st.mock) return texts.map(mockVec);
+    const inp = this.st.tokenizer(texts, {padding:true, truncation:true});
+    const { text_embeds } = await this.st.textModel(inp);
+    const d = text_embeds.dims[1], out = [];
+    for (let i = 0; i < texts.length; i++) out.push(this.norm(text_embeds.data.slice(i*d, (i+1)*d)));
+    return out;
+  },
+  async embedImage(src){ // Blob or URL
+    await this.load();
+    if (this.st.mock) return mockVec('image ' + (src.size || src));
+    const img = src instanceof Blob ? await this.st.T.RawImage.fromBlob(src) : await this.st.T.RawImage.read(src);
+    const { image_embeds } = await this.st.visionModel(await this.st.processor(img));
+    return this.norm(image_embeds.data);
+  },
+  async labels(){
+    if (this.labelEmb) return this.labelEmb;
+    const groups = {
+      cat: CATS.filter(c => c[0] !== 'other').map(c => ['a photo of ' + c[3], c[0]]),
+      color: COLORS.map(c => [`a photo of a ${c} object`, c]),
+      material: MATERIALS.map(m => [`a photo of an object made of ${m}`, m]),
+      feature: [['a photo of a plain object with no decorations', ''], ...FEATURES.map(([p, s]) => ['a photo of an object ' + p, s])],
+    };
+    const all = Object.values(groups).flat();
+    const embs = await this.embedTexts(all.map(x => x[0]));
+    let i = 0; const res = {};
+    for (const [g, arr] of Object.entries(groups)) res[g] = arr.map(([p, key]) => ({ key, emb: embs[i++] }));
+    return this.labelEmb = res;
+  },
+  async analyze(imageEmb){
+    const L = await this.labels();
+    const pick = list => {
+      const logits = list.map(x => 100 * dot(x.emb, imageEmb)); const m = Math.max(...logits);
+      const ex = logits.map(v => Math.exp(v - m)); const s = ex.reduce((a,b)=>a+b, 0);
+      return list.map((x, i) => ({ key: x.key, p: ex[i] / s })).sort((a, b) => b.p - a.p);
+    };
+    const cat = pick(L.cat), color = pick(L.color), material = pick(L.material), feature = pick(L.feature);
+    const f = feature[0].key && feature[0].p > .3 ? feature[0].key : '';
+    const noun = catOf(cat[0].key).label.toLowerCase();
+    const desc = `${cap(color[0].key)} ${noun}, looks like ${material[0].key}${f ? ', ' + f : ''}.`;
+    return { cat: cat.slice(0, 3), color: color.slice(0, 2), material: material[0], feature: f, description: desc, title: `${cap(color[0].key)} ${noun}` };
+  },
+};
+function dot(a, b){ let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+function mockVec(text){ // test-only: bag-of-words vector so similar texts are close
+  const v = new Array(512).fill(0);
+  for (const w of String(text).toLowerCase().match(/[a-z]{3,}/g) || []) { let h = 0; for (const c of w) h = (h * 31 + c.charCodeAt(0)) >>> 0; v[h % 512] += 1; }
+  v[0] += .5; return AI.norm(v);
+}
+function itemText(it){ return `${it.title}. ${it.color || ''} ${catOf(it.category).label.toLowerCase()}. ${it.description || ''} ${it.ai_description || ''}`.replace(/\s+/g, ' ').trim(); }
+
+// ---------------------------------------------------------------------
+//  Matching: how similar are a lost post and a found post?
+// ---------------------------------------------------------------------
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const scale = (x, lo, hi) => clamp01((x - lo) / (hi - lo));
+function matchScore(a, b){
+  const parts = [];
+  if (a.image_emb && b.image_emb) parts.push({ label: 'Photo vs photo', v: scale(dot(a.image_emb, b.image_emb), .60, .90), w: .45 });
+  const cross = [];
+  if (a.text_emb && b.image_emb) cross.push(dot(a.text_emb, b.image_emb));
+  if (b.text_emb && a.image_emb) cross.push(dot(b.text_emb, a.image_emb));
+  if (cross.length) parts.push({ label: 'Words vs photo', v: scale(Math.max(...cross), .20, .29), w: .25 });
+  if (a.text_emb && b.text_emb) parts.push({ label: 'Meaning of the descriptions', v: scale(dot(a.text_emb, b.text_emb), .75, .92), w: .30 });
+  // non-AI clues
+  const catV = a.category === b.category ? 1 : RELATED.some(g => g.includes(a.category) && g.includes(b.category)) ? .5 : 0;
+  const placeV = a.zone === b.zone && a.zone !== 'other' ? 1 : (a.city && a.city.toLowerCase() === (b.city || '').toLowerCase()) ? .4 : 0;
+  const lost = a.kind === 'lost' ? a : b, found = a.kind === 'lost' ? b : a;
+  const dateV = new Date(found.event_date) >= new Date(new Date(lost.event_date).getTime() - 864e5) ? 1 : 0;
+  const meta = .5 * catV + .3 * placeV + .2 * dateV;
+  const w = parts.reduce((s, p) => s + p.w, 0);
+  const ai = w ? parts.reduce((s, p) => s + p.v * p.w, 0) / w : null;
+  const total = ai == null ? .6 * meta : .75 * ai + .25 * meta;
+  parts.push({ label: 'Category', v: catV, w: 0 }, { label: 'Place', v: placeV, w: 0 }, { label: 'Dates fit', v: dateV, w: 0 });
+  return { pct: Math.round(total * 100), parts, ai: ai != null };
+}
+function keywordScore(t1, t2){
+  const stop = new Set('the a an and or of in on at to my i it is was with for near from after this that there inside two small little some someone left found lost'.split(' '));
+  const words = t => new Set((t.toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => w.length > 2 && !stop.has(w)));
+  const A = words(t1), B = words(t2); const common = [...A].filter(w => B.has(w));
+  const uni = new Set([...A, ...B]).size || 1;
+  return { pct: Math.round(100 * common.length / uni), common };
+}
+// make sure items have AI embeddings; compute and save missing ones
+async function ensureEmbeddings(items, onStatus){
+  const need = items.filter(it => !it.text_emb || (it.photo_url && !it.image_emb));
+  if (!need.length) return;
+  onStatus && onStatus(true);
+  await AI.load();
+  for (const it of need) {
+    let t = null, im = null;
+    if (!it.text_emb) { [t] = await AI.embedTexts([itemText(it)]); it.text_emb = t; }
+    if (it.photo_url && !it.image_emb) { try { im = await AI.embedImage(it.photo_url); it.image_emb = im; } catch(e) { console.warn('image embed failed', e); } }
+    if (state.user) api.fillEmbeddings(it.id, t, im).catch(e => console.warn(e));
+  }
+  onStatus && onStatus(false);
+}
+
+// ---------------------------------------------------------------------
+//  Data layer: Supabase (real) or in-browser mock (?mock, for testing)
+// ---------------------------------------------------------------------
+const FEED_COLS = 'id,user_id,kind,title,description,ai_description,category,color,zone,city,event_date,photo_url,verify_question,status,created_at,profiles(display_name)';
+function supaApi(sb){
+  const unwrap = ({ data, error }) => { if (error) throw error; return data; };
+  const email = u => `${u}@${EMAIL_DOMAIN}`;
+  const flat = it => it && ({ ...it, author: it.profiles?.display_name || 'Foundly community' });
+  return {
+    async session(){
+      const { data } = await sb.auth.getSession(); const u = data.session?.user; if (!u) return null;
+      const p = await sb.from('profiles').select('*').eq('id', u.id).maybeSingle().then(unwrap);
+      return p ? { id: u.id, username: p.username, display_name: p.display_name } : { id: u.id, username: u.email.split('@')[0], display_name: u.email.split('@')[0] };
+    },
+    async signIn(username, password){ unwrap(await sb.auth.signInWithPassword({ email: email(username), password })); },
+    async signUp(username, display_name, password){
+      const r = unwrap(await sb.auth.signUp({ email: email(username), password, options: { data: { username, display_name } } }));
+      if (!r.session) await this.signIn(username, password);
+    },
+    async signOut(){ await sb.auth.signOut(); },
+    async claimDemo(){ unwrap(await sb.rpc('claim_demo_items')); },
+    async resetDemo(){ unwrap(await sb.rpc('reset_demo')); },
+    async listItems(){ return unwrap(await sb.from('items').select(FEED_COLS).order('created_at', { ascending: false }).limit(300)).map(flat); },
+    async getItem(id){ return flat(unwrap(await sb.from('items').select(FEED_COLS + ',text_emb,image_emb').eq('id', id).maybeSingle())); },
+    async candidates(kind){ return unwrap(await sb.from('items').select(FEED_COLS + ',text_emb,image_emb').eq('kind', kind).eq('status', 'open').limit(500)).map(flat); },
+    async allWithEmb(){ return unwrap(await sb.from('items').select(FEED_COLS + ',text_emb,image_emb').eq('status', 'open').limit(500)).map(flat); },
+    async myItems(uid){ return unwrap(await sb.from('items').select(FEED_COLS + ',text_emb,image_emb').eq('user_id', uid).order('created_at', { ascending: false })).map(flat); },
+    async uploadPhoto(uid, blob){
+      const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      unwrap(await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
+      return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
+    },
+    async createItem(row){ return unwrap(await sb.from('items').insert(row).select('id').single()).id; },
+    async setStatus(id, status){ unwrap(await sb.from('items').update({ status }).eq('id', id)); },
+    async deleteItem(id){ unwrap(await sb.from('items').delete().eq('id', id)); },
+    async fillEmbeddings(id, t, im){ unwrap(await sb.rpc('fill_embeddings', { p_id: id, p_text: t, p_image: im })); },
+    async createClaim(found, lost, answer, message, score){ return unwrap(await sb.rpc('create_claim', { p_found: found, p_lost: lost, p_answer: answer, p_message: message, p_score: score })); },
+    async myClaims(){
+      return unwrap(await sb.from('claims').select('*, found:items!claims_found_item_id_fkey(id,title,photo_url,category,verify_question), lost:items!claims_lost_item_id_fkey(id,title), owner:profiles!claims_owner_id_fkey(display_name), finder:profiles!claims_finder_id_fkey(display_name)').order('created_at', { ascending: false }));
+    },
+    async getClaim(id){ return (await this.myClaims()).find(c => c.id == id); },
+    async respondClaim(id, accept){ unwrap(await sb.rpc('respond_claim', { p_claim: id, p_accept: accept })); },
+    async markReturned(id){ unwrap(await sb.rpc('mark_returned', { p_claim: id })); },
+    async messages(claimId){ return unwrap(await sb.from('messages').select('*').eq('claim_id', claimId).order('id')); },
+    async sendMessage(claimId, body){ unwrap(await sb.from('messages').insert({ claim_id: claimId, body })); },
+    async stats(){ return unwrap(await sb.rpc('public_stats')); },
+  };
+}
+
+function mockApi(){
+  const KEY = 'foundly-mock-db';
+  const today = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+  const seed = () => ({
+    users: [], nextId: 100,
+    items: [
+      [1,'lost','White AirPods Pro case','Lost my AirPods after PE class. White case, small scratch on the lid.','earbuds','white','school-gym',2,'','owner'],
+      [2,'found','Small white box with earphones','Found a little white plastic box near the sports hall, two wireless earphones inside.','earbuds','white','school-gym',1,'What is special about the lid?','finder'],
+      [3,'lost','Black backpack with a panda keychain','Black school backpack, a panda keychain on the zipper, math textbook inside.','backpack','black','transport',3,'','owner'],
+      [4,'found','Dark bag with a toy bear on it','Someone left a dark school bag on bus #92. A small black-and-white bear toy is hanging from it.','backpack','black','transport',3,'Which textbook is inside?','finder'],
+      [5,'found','Keys with a blue tag','Three keys on a ring with a blue plastic tag.','keys','blue','school-yard',4,'What is written on the tag?','finder'],
+      [6,'found','Red umbrella','Folding red umbrella left on a chair in the library.','umbrella','red','school-library',5,'What pattern is on the handle?','finder'],
+      [7,'lost','Green water bottle','Metal green bottle covered with stickers. Lost it in the cafeteria at lunch.','bottle','green','school-cafeteria',6,'','owner'],
+      [8,'found','Glasses in a black case','Prescription glasses in a hard black case, found on a bench near the fountain.','glasses','black','park',2,'What color are the frames?','finder'],
+      [9,'lost','Casio scientific calculator','Grey Casio calculator with my initials scratched on the back.','calculator','grey','school-classroom',1,'','finder'],
+      [10,'found','Grey hoodie, size M','Grey hoodie left in the 2nd floor hallway after the assembly.','clothing','grey','school-hallway',1,'What is printed on the back?','owner'],
+    ].map(([id,kind,title,description,category,color,zone,d,vq,role]) => ({ id, user_id: null, kind, title, description, ai_description: '', category, color, zone, city: 'Almaty', event_date: today(d), photo_url: null, verify_question: vq, status: 'open', text_emb: null, image_emb: null, seed_role: role, created_at: new Date(Date.now() - d * 864e5).toISOString() })),
+    claims: [], messages: [],
+  });
+  let db; try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { db = seed(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+  let me = null; try { me = JSON.parse(sessionStorage.getItem('foundly-mock-me')); } catch {}
+  const name = id => db.users.find(u => u.id === id)?.display_name || 'Foundly community';
+  const flat = it => it && ({ ...it, author: name(it.user_id), profiles: { display_name: name(it.user_id) } });
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const need = () => { if (!me) throw new Error('Please sign in first'); };
+  const setMe = u => { me = u; sessionStorage.setItem('foundly-mock-me', JSON.stringify(u)); };
+  const reload = () => { try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch {} };
+  const methods = {
+    async session(){ return me && { ...me }; },
+    async signIn(username, password){ const u = db.users.find(u => u.username === username && u.password === password); if (!u) throw new Error('Invalid login credentials'); setMe({ id: u.id, username, display_name: u.display_name }); },
+    async signUp(username, display_name, password){ if (db.users.some(u => u.username === username)) throw new Error('User already registered'); const u = { id: 'u' + (db.nextId++), username, display_name: display_name || username, password }; db.users.push(u); save(); setMe({ id: u.id, username, display_name: u.display_name }); },
+    async signOut(){ me = null; sessionStorage.removeItem('foundly-mock-me'); },
+    async claimDemo(){ const role = me.username === 'demo-owner' ? 'owner' : me.username === 'demo-finder' ? 'finder' : null; if (role) db.items.forEach(i => { if (i.seed_role === role && !i.user_id) i.user_id = me.id; }); save(); },
+    async resetDemo(){ const ids = db.users.filter(u => u.username.startsWith('demo-')).map(u => u.id); const cl = db.claims.filter(c => ids.includes(c.owner_id) || ids.includes(c.finder_id)).map(c => c.id); db.claims = db.claims.filter(c => !cl.includes(c.id)); db.messages = db.messages.filter(m => !cl.includes(m.claim_id)); db.items = db.items.filter(i => i.seed_role || !ids.includes(i.user_id)); db.items.forEach(i => { if (i.seed_role) i.status = 'open'; }); save(); },
+    async listItems(){ return clone(db.items).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(i => { delete i.text_emb; delete i.image_emb; return flat(i); }); },
+    async getItem(id){ return flat(clone(db.items.find(i => i.id == id))); },
+    async candidates(kind){ return clone(db.items.filter(i => i.kind === kind && i.status === 'open')).map(flat); },
+    async allWithEmb(){ return clone(db.items.filter(i => i.status === 'open')).map(flat); },
+    async myItems(uid){ return clone(db.items.filter(i => i.user_id === uid)).reverse().map(flat); },
+    async uploadPhoto(uid, blob){ return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); }); },
+    async createItem(row){ need(); const it = { id: db.nextId++, status: 'open', seed_role: null, created_at: new Date().toISOString(), ...row }; db.items.push(it); save(); return it.id; },
+    async setStatus(id, status){ db.items.find(i => i.id == id).status = status; save(); },
+    async deleteItem(id){ db.items = db.items.filter(i => i.id != id); save(); },
+    async fillEmbeddings(id, t, im){ const it = db.items.find(i => i.id == id); if (!it) return; it.text_emb ??= t; it.image_emb ??= im; save(); },
+    async createClaim(found, lost, answer, message, score){
+      need(); const f = db.items.find(i => i.id == found), l = lost ? db.items.find(i => i.id == lost) : null;
+      if (!f || f.kind !== 'found') throw new Error('Found item not found');
+      if (!f.user_id) throw new Error('The finder of this demo item has not joined yet');
+      let owner; if (me.id === f.user_id) { if (!l || !l.user_id) throw new Error('Choose the lost post you want to notify'); if (l.user_id === me.id) throw new Error('You cannot claim your own item'); owner = l.user_id; } else owner = me.id;
+      let c = db.claims.find(c => c.found_item_id == found && c.owner_id === owner);
+      if (!c) { c = { id: db.nextId++, found_item_id: f.id, owner_id: owner, finder_id: f.user_id, status: 'pending', created_at: new Date().toISOString() }; db.claims.push(c); }
+      Object.assign(c, { lost_item_id: l ? l.id : (c.lost_item_id ?? null), initiated_by: me.id, answer, message, score }); if (c.status === 'rejected') c.status = 'pending'; save(); return c.id;
+    },
+    async myClaims(){ need(); return clone(db.claims.filter(c => [c.owner_id, c.finder_id].includes(me.id))).reverse().map(c => ({ ...c, found: db.items.find(i => i.id === c.found_item_id), lost: db.items.find(i => i.id === c.lost_item_id) || null, owner: { display_name: name(c.owner_id) }, finder: { display_name: name(c.finder_id) } })); },
+    async getClaim(id){ return (await this.myClaims()).find(c => c.id == id); },
+    async respondClaim(id, accept){ const c = db.claims.find(c => c.id == id); if (c.initiated_by === me.id) throw new Error('Wait for the other person to answer'); c.status = accept ? 'accepted' : 'rejected'; save(); },
+    async markReturned(id){ const c = db.claims.find(c => c.id == id); c.status = 'returned'; db.items.forEach(i => { if (i.id === c.found_item_id || i.id === c.lost_item_id) i.status = 'returned'; }); save(); },
+    async messages(cid){ return clone(db.messages.filter(m => m.claim_id == cid)); },
+    async sendMessage(cid, body){ db.messages.push({ id: db.nextId++, claim_id: +cid, sender_id: me.id, body, created_at: new Date().toISOString() }); save(); },
+    async stats(){
+      const g = k => Object.entries(db.items.reduce((m, i) => (m[i[k]] = (m[i[k]] || 0) + 1, m), {})).map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n);
+      const days = Object.entries(db.items.reduce((m, i) => { const d = i.created_at.slice(0, 10); m[d] = (m[d] || 0) + 1; return m; }, {})).map(([day, n]) => ({ day, n }));
+      return { lost: db.items.filter(i => i.kind === 'lost').length, found: db.items.filter(i => i.kind === 'found').length, open: db.items.filter(i => i.status === 'open').length, returned: db.claims.filter(c => c.status === 'returned').length, claims: db.claims.length, accepted: db.claims.filter(c => ['accepted', 'returned'].includes(c.status)).length, users: db.users.length, by_category: g('category'), by_zone: g('zone'), by_day: days };
+    },
+  };
+  // every call re-reads storage so several tabs share one mock database
+  return Object.fromEntries(Object.entries(methods).map(([k, f]) => [k, function(...a){ reload(); return f.apply(this, a); }]));
+}
+
+// ---------------------------------------------------------------------
+//  App state & routing
+// ---------------------------------------------------------------------
+const state = { user: null, pending: 0 };
+let api = null;
+let cleanup = [];
+
+async function boot(){
+  const cfg = (() => { try { return JSON.parse(localStorage.getItem('foundly-config')) || {}; } catch { return {}; } })();
+  const url = SUPABASE_URL || cfg.url, key = SUPABASE_KEY || cfg.key;
+  if (MOCK) api = mockApi();
+  else if (url && key) {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    api = supaApi(createClient(url, key));
+  } else { renderSetup(); return; }
+  try { state.user = await api.session(); } catch (e) { console.warn(e); }
+  addEventListener('hashchange', route);
+  route();
+  setInterval(refreshBadge, 20000); refreshBadge();
+}
+
+async function refreshBadge(){
+  if (!state.user) { state.pending = 0; renderNav(); return; }
+  try { const cl = await api.myClaims(); state.pending = cl.filter(c => c.status === 'pending' && c.initiated_by !== state.user.id).length; } catch {}
+  renderNav();
+}
+
+function renderNav(){
+  const h = location.hash || '#/';
+  const L = (href, ico, text, extra='') => `<a href="${href}" class="${(h === href || (href !== '#/' && h.startsWith(href))) ? 'on' : ''}"><span class="ico" aria-hidden="true">${ico}</span>${text}${extra}</a>`;
+  $('#nav').innerHTML = L('#/', '🏷️', 'Browse') + L('#/new', '＋', 'Report') + L('#/my', '🧭', 'My items')
+    + L('#/inbox', '💬', 'Inbox', state.pending ? ` <span class="badge">${state.pending}</span>` : '') + L('#/demo', '✨', 'AI demo') + L('#/stats', '📊', 'Stats');
+  $('#who').innerHTML = state.user
+    ? `<span class="avatar" title="${esc(state.user.display_name)}">${esc(state.user.display_name[0] || '?').toUpperCase()}</span><button class="btn ghost small" id="logout">Sign out</button>`
+    : `<a class="btn small" href="#/login">Sign in</a>`;
+  const lo = $('#logout'); if (lo) lo.onclick = async () => { await api.signOut(); state.user = null; location.hash = '#/'; refreshBadge(); toast('Signed out'); };
+}
+
+async function route(){
+  cleanup.forEach(f => f()); cleanup = [];
+  closeModal();
+  const h = location.hash.replace(/^#/, '') || '/';
+  const [, page, arg] = h.split('/');
+  renderNav(); window.scrollTo(0, 0);
+  const needAuth = ['new', 'my', 'inbox', 'chat'];
+  if (needAuth.includes(page) && !state.user) { sessionStorage.setItem('foundly-next', location.hash); return renderLogin('Sign in to continue.'); }
+  try {
+    if (!page) await renderHome();
+    else if (page === 'login') renderLogin();
+    else if (page === 'new') renderNew(arg);
+    else if (page === 'item') await renderItem(arg);
+    else if (page === 'my') await renderMy();
+    else if (page === 'inbox') await renderInbox();
+    else if (page === 'chat') await renderChat(arg);
+    else if (page === 'demo') await renderDemo();
+    else if (page === 'stats') await renderStats();
+    else if (page === 'privacy') renderPrivacy();
+    else app.innerHTML = `<div class="wrap block"><h2>Page not found</h2><a href="#/">Go to Browse</a></div>`;
+  } catch (e) {
+    console.error(e);
+    app.innerHTML = `<div class="wrap block"><div class="err">Something went wrong: ${esc(errMsg(e))}</div><button class="btn" onclick="location.reload()">Reload</button></div>`;
+  }
+}
+
+function footer(){ return `<footer class="wrap">Foundly never uses face recognition and never shows exact locations. <a href="#/privacy">How we protect privacy</a></footer>`; }
+
+// ---------------------------------------------------------------------
+//  Setup screen (when no Supabase keys are in the file)
+// ---------------------------------------------------------------------
+function renderSetup(){
+  app.innerHTML = `<div class="wrap block" style="max-width:640px">
+    <h2>Connect Foundly to Supabase</h2>
+    <p class="muted">Paste your project URL and anon key (Supabase → Project Settings → API). They are saved in this browser only. To make it permanent for everyone, put them at the top of index.html.</p>
+    <div class="panel">
+      <div class="field"><label for="su">Project URL</label><input id="su" type="text" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label for="sk">Anon public key</label><input id="sk" type="text" placeholder="eyJhbGci..."></div>
+      <div class="btns"><button class="btn primary" id="ss">Save and open Foundly</button><a class="btn" href="?mock#/">Try offline demo</a></div>
+    </div></div>`;
+  $('#ss').onclick = () => { localStorage.setItem('foundly-config', JSON.stringify({ url: $('#su').value.trim(), key: $('#sk').value.trim() })); location.reload(); };
+}
+
+// ---------------------------------------------------------------------
+//  Home / Browse
+// ---------------------------------------------------------------------
+function tagCard(it, pct){
+  return `<a class="tagwrap" href="#/item/${it.id}">
+    <div class="tag ${it.kind}">
+      ${pct != null ? `<span class="pct ${pctClass(pct)}">${pct}%</span>` : ''}
+      <div class="pic">${picHTML(it)}</div>
+      ${kindPill(it)}
+      <h3>${esc(it.title)}</h3>
+      <div class="meta">${esc(placeText(it))}<br>${it.kind === 'lost' ? 'Lost' : 'Found'} ${esc(ago(it.event_date))}</div>
+    </div></a>`;
+}
+
+async function renderHome(){
+  const items = await api.listItems();
+  const lost = items.find(i => i.seed_role === 'owner' && i.category === 'earbuds') || { title: 'White AirPods Pro case', description: 'Lost my AirPods after PE class. White case, small scratch on the lid.' };
+  const found = items.find(i => i.seed_role === 'finder' && i.category === 'earbuds') || { title: 'Small white box with earphones', description: 'Found a little white plastic box near the sports hall, two wireless earphones inside.' };
+  app.innerHTML = `
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <h1>Lost it? Someone may have already found it.</h1>
+        <p class="lead">Post a photo or a few words. Foundly's AI compares every lost and found post, even when two people describe the same thing in different words.</p>
+        <div class="btns"><a class="btn lost" href="#/new/lost">I lost something</a><a class="btn found" href="#/new/found">I found something</a></div>
+      </div>
+      <div class="duo" aria-label="Example: two different descriptions of the same earbuds, matched at 91 percent">
+        <svg class="thread" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M22 14 C 35 0, 65 0, 78 26" fill="none" stroke="#9AA6B6" stroke-width=".6" stroke-dasharray="2 1.4" vector-effect="non-scaling-stroke"/></svg>
+        <div class="stamp">91%<small>same item</small></div>
+        <div class="tagwrap t1"><div class="tag lost"><span class="kind lost">Lost</span><h3>${esc(lost.title)}</h3><p>${esc(lost.description)}</p></div></div>
+        <div class="tagwrap t2"><div class="tag found"><span class="kind found">Found</span><h3>${esc(found.title)}</h3><p>${esc(found.description)}</p></div></div>
+      </div>
+    </section>
+    <ol class="steps">
+      <li><b>Snap a photo</b><span class="muted">or describe the item in your own words.</span></li>
+      <li><b>AI reads it</b><span class="muted">category, colour, material and details.</span></li>
+      <li><b>See matches</b><span class="muted">with a similarity score for each one.</span></li>
+      <li><b>Chat safely</b><span class="muted">no phone numbers or addresses shown.</span></li>
+    </ol>
+  </div>
+  <section class="block" id="browse"><div class="wrap">
+    <h2>Lost and found board</h2>
+    <div class="toolbar">
+      <div class="seg" role="tablist" id="kseg"><button class="on" data-k="">All</button><button data-k="lost">Lost</button><button data-k="found">Found</button></div>
+      <input type="search" id="q" placeholder="Search: keys, bottle, gym…" aria-label="Search">
+      <select id="fc" aria-label="Category"><option value="">All categories</option>${CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('')}</select>
+      <label class="small" style="display:flex;gap:6px;align-items:center;margin:0;font-weight:400"><input type="checkbox" id="fr"> Show returned</label>
+    </div>
+    <div class="rail" id="rail"></div>
+  </div></section>${footer()}`;
+  let kind = '';
+  const draw = () => {
+    const q = $('#q').value.toLowerCase().trim(), c = $('#fc').value, showR = $('#fr').checked;
+    const list = items.filter(i => (!kind || i.kind === kind) && (!c || i.category === c) && (showR || i.status === 'open')
+      && (!q || (i.title + ' ' + i.description + ' ' + i.ai_description + ' ' + placeText(i) + ' ' + i.color).toLowerCase().includes(q)));
+    $('#rail').innerHTML = list.length ? list.map(i => tagCard(i)).join('') : `<div class="empty">Nothing here yet. <a href="#/new/found">Report a found item</a></div>`;
+  };
+  $('#kseg').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; [...$('#kseg').children].forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('#q').oninput = draw; $('#fc').onchange = draw; $('#fr').onchange = draw;
+  draw();
+}
+
+// ---------------------------------------------------------------------
+//  Login / sign up / demo
+// ---------------------------------------------------------------------
+function renderLogin(note=''){
+  app.innerHTML = `<div class="wrap block" style="max-width:520px">
+    <h2>Welcome to Foundly</h2>
+    ${note ? `<p class="muted">${esc(note)}</p>` : ''}
+    <div class="panel" style="margin-bottom:18px">
+      <h3>Quick demo</h3>
+      <p class="muted small">Two ready-made accounts with sample posts. Open one in each browser to try the full return story.</p>
+      <div class="btns"><button class="btn lost" data-demo="owner">Aruzhan, lost her AirPods</button><button class="btn found" data-demo="finder">Timur, found earphones</button></div>
+    </div>
+    <div class="panel">
+      <div class="seg" id="mode" style="margin-bottom:16px"><button class="on" data-m="in">Sign in</button><button data-m="up">Create account</button></div>
+      <form id="auth">
+        <div class="field"><label for="un">Username</label><input id="un" type="text" autocomplete="username" autocapitalize="none" required></div>
+        <div class="field hidden" id="dnf"><label for="dn">Name others will see</label><input id="dn" type="text" maxlength="30"><div class="hint">Only this name is shown. Your contacts are never shared.</div></div>
+        <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required minlength="6"></div>
+        <div id="aerr"></div>
+        <button class="btn primary" type="submit" id="go">Sign in</button>
+      </form>
+    </div></div>`;
+  let mode = 'in';
+  $('#mode').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.m; [...$('#mode').children].forEach(x => x.classList.toggle('on', x === b)); $('#dnf').classList.toggle('hidden', mode === 'in'); $('#go').textContent = mode === 'in' ? 'Sign in' : 'Create account'; };
+  const done = async () => { state.user = await api.session(); refreshBadge(); const n = sessionStorage.getItem('foundly-next'); sessionStorage.removeItem('foundly-next'); location.hash = n || '#/my'; if (n === location.hash) route(); };
+  $('#auth').onsubmit = async e => {
+    e.preventDefault(); $('#aerr').innerHTML = '';
+    const u = $('#un').value.trim().toLowerCase(), p = $('#pw').value;
+    if (!/^[a-z0-9_.]{3,20}$/.test(u)) return $('#aerr').innerHTML = `<div class="err">Username: 3–20 letters, numbers, dots or underscores.</div>`;
+    if (mode === 'up' && u.startsWith('demo-')) return $('#aerr').innerHTML = `<div class="err">Usernames starting with "demo-" are reserved.</div>`;
+    $('#go').disabled = true;
+    try { if (mode === 'in') await api.signIn(u, p); else await api.signUp(u, $('#dn').value.trim() || u, p); await done(); }
+    catch (er) { const m = errMsg(er); $('#aerr').innerHTML = `<div class="err">${esc(/invalid login/i.test(m) ? 'Wrong username or password.' : /already registered/i.test(m) ? 'This username is taken.' : m)}</div>`; }
+    finally { $('#go').disabled = false; }
+  };
+  app.querySelectorAll('[data-demo]').forEach(b => b.onclick = async () => {
+    const role = b.dataset.demo, u = 'demo-' + role, name = role === 'owner' ? 'Aruzhan (demo)' : 'Timur (demo)';
+    b.disabled = true;
+    try {
+      try { await api.signIn(u, DEMO_PASSWORD); } catch { await api.signUp(u, name, DEMO_PASSWORD); }
+      await api.claimDemo(); await done();
+    } catch (er) { $('#aerr').innerHTML = `<div class="err">${esc(errMsg(er))}</div>`; b.disabled = false; }
+  });
+}
+
+// ---------------------------------------------------------------------
+//  Photo editor: pixelate faces, names and documents before upload
+// ---------------------------------------------------------------------
+function closeModal(){ $('#modal-root').innerHTML = ''; }
+function modal(html, wide=false){ $('#modal-root').innerHTML = `<div class="modal" role="dialog" aria-modal="true"><div class="box ${wide ? 'wide' : ''}">${html}</div></div>`; return $('#modal-root .box'); }
+
+async function loadImage(file){
+  const url = URL.createObjectURL(file);
+  try { const img = new Image(); img.src = url; await img.decode(); return img; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+function photoEditor(file){
+  return new Promise(async resolve => {
+    let img; try { img = await loadImage(file); } catch { toast('This photo format is not supported. Try a JPG or PNG.'); return resolve(null); }
+    const MAX = 1024, k = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
+    const box = modal(`<div class="editor">
+      <h3>Hide private details</h3>
+      <p class="muted small">Brush over faces, names, ID cards or anything personal. The AI only sees the item.</p>
+      <canvas id="cv" width="${W}" height="${H}"></canvas>
+      <div class="toolbar"><label class="small" for="bs" style="margin:0">Brush</label><input id="bs" type="range" min="12" max="90" value="40" style="flex:1;max-width:200px">
+        <button class="btn small" id="undo" type="button">Undo</button></div>
+      <div class="btns"><button class="btn primary" id="use" type="button">Use this photo</button><button class="btn" id="cancel" type="button">Cancel</button></div></div>`, true);
+    const cv = $('#cv', box), ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0, W, H);
+    const pix = document.createElement('canvas'); pix.width = W; pix.height = H;
+    const small = document.createElement('canvas'); small.width = Math.max(1, Math.round(W / 18)); small.height = Math.max(1, Math.round(H / 18));
+    small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height);
+    const pctx = pix.getContext('2d'); pctx.imageSmoothingEnabled = false; pctx.drawImage(small, 0, 0, W, H);
+    const hist = []; let drawing = false;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+    const dab = e => { const [x, y] = pos(e), rad = +$('#bs', box).value * W / cv.getBoundingClientRect().width / 2; ctx.save(); ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(pix, 0, 0); ctx.restore(); };
+    cv.addEventListener('pointerdown', e => { drawing = true; cv.setPointerCapture(e.pointerId); hist.push(ctx.getImageData(0, 0, W, H)); if (hist.length > 15) hist.shift(); dab(e); });
+    cv.addEventListener('pointermove', e => drawing && dab(e));
+    cv.addEventListener('pointerup', () => drawing = false); cv.addEventListener('pointercancel', () => drawing = false);
+    $('#undo', box).onclick = () => { const d = hist.pop(); if (d) ctx.putImageData(d, 0, 0); };
+    $('#cancel', box).onclick = () => { closeModal(); resolve(null); };
+    $('#use', box).onclick = () => cv.toBlob(b => { closeModal(); resolve(b); }, 'image/jpeg', .85);
+  });
+}
+
+// ---------------------------------------------------------------------
+//  Report a lost / found item
+// ---------------------------------------------------------------------
+function aiStatusHTML(){ return `<div id="aist" class="small muted"></div><div class="progress hidden" id="aiprog"><i></i></div>`; }
+function bindAIProgress(root){
+  const off = AI.onProgress((p, st) => {
+    const bar = $('#aiprog', root), txt = $('#aist', root); if (!bar) return;
+    if (st === 'loading') { bar.classList.remove('hidden'); bar.firstElementChild.style.width = Math.round(p * 100) + '%'; txt.textContent = `Loading the AI model, first time only (${Math.round(p * 100)}%)`; }
+    else if (st === 'ready') bar.classList.add('hidden');
+    else if (st === 'error') { bar.classList.add('hidden'); txt.textContent = 'The AI model could not load. Check the internet connection and try again.'; }
+  });
+  cleanup.push(off);
+}
+
+function renderNew(kind){
+  if (kind !== 'lost' && kind !== 'found') {
+    app.innerHTML = `<div class="wrap block" style="max-width:640px"><h2>What happened?</h2>
+      <div class="btns"><a class="btn lost" href="#/new/lost">I lost something</a><a class="btn found" href="#/new/found">I found something</a></div></div>`;
+    return;
+  }
+  const L = kind === 'lost';
+  let photo = null, imageEmb = null, aiDesc = '';
+  app.innerHTML = `<div class="wrap block" style="max-width:720px">
+    <h2>${L ? 'Report a lost item' : 'Report a found item'}</h2>
+    <p class="muted">${L ? 'A photo of the same model (from your gallery or the internet) also helps the AI.' : 'Take a photo of the item. The AI will describe it for you.'}</p>
+    <form id="nf" class="panel">
+      <div class="field">
+        <label>Photo ${L ? '(optional)' : '(recommended)'}</label>
+        <div id="phwrap" class="bigpic" style="aspect-ratio:16/9;font-size:3rem;cursor:pointer" tabindex="0" role="button" aria-label="Add photo">📷</div>
+        <input type="file" id="ph" accept="image/*" class="hidden">
+        ${aiStatusHTML()}
+        <div id="airesult"></div>
+      </div>
+      <div class="field"><label for="ti">Short title</label><input id="ti" type="text" maxlength="80" required placeholder="${L ? 'Black backpack with a keychain' : 'White earbuds case'}"></div>
+      <div class="row2">
+        <div class="field"><label for="ca">Category</label><select id="ca">${CATS.map(c => `<option value="${c[0]}">${c[2]} ${c[1]}</option>`).join('')}</select></div>
+        <div class="field"><label for="co">Main colour</label><select id="co"><option value="">Not sure</option>${COLORS.map(c => `<option>${c}</option>`).join('')}</select></div>
+      </div>
+      <div class="field"><label for="de">Description</label><textarea id="de" maxlength="600" placeholder="${L ? 'Anything that makes it yours: stickers, scratches, what was inside…' : 'What it looks like. Keep one secret detail to yourself for the owner check.'}"></textarea></div>
+      <div class="row2">
+        <div class="field"><label for="zo">Where (roughly)</label><select id="zo">${ZONES.map(z => `<option value="${z[0]}">${z[1]}</option>`).join('')}</select></div>
+        <div class="field"><label for="ci">City</label><input id="ci" type="text" list="cities" value="Almaty"><datalist id="cities">${CITIES.map(c => `<option>${c}</option>`).join('')}</datalist></div>
+      </div>
+      <div class="field"><label for="da">${L ? 'When did you lose it?' : 'When did you find it?'}</label><input id="da" type="date" value="${new Date().toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}"></div>
+      ${L ? '' : `<div class="field"><label for="vq">Owner check question</label><input id="vq" type="text" maxlength="200" required placeholder="What sticker is on the lid?"><div class="hint">Anyone who says "This is mine" must answer it. Only you will see their answer.</div></div>`}
+      <p class="small muted">Only the area is shown, never an exact address. Don't include phone numbers; you'll chat inside Foundly.</p>
+      <div id="nerr"></div>
+      <button class="btn ${L ? 'lost' : 'found'}" type="submit" id="sub">Post and find matches</button>
+    </form></div>`;
+  bindAIProgress(app);
+  if (!L) AI.load().catch(() => {}); // warm up while the finder fills the form
+  const pick = () => $('#ph').click();
+  $('#phwrap').onclick = pick; $('#phwrap').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), pick());
+  $('#ph').onchange = async () => {
+    const f = $('#ph').files[0]; $('#ph').value = ''; if (!f) return;
+    const blob = await photoEditor(f); if (!blob) return;
+    photo = blob; imageEmb = null;
+    $('#phwrap').innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Your photo">`;
+    $('#airesult').innerHTML = `<p class="small">AI is looking at your photo…</p>`;
+    try {
+      imageEmb = await AI.embedImage(blob);
+      const r = await AI.analyze(imageEmb);
+      aiDesc = r.description;
+      const c = catOf(r.cat[0].key);
+      $('#airesult').innerHTML = `<div class="aibox"><b>AI sees:</b> ${esc(r.description)}
+        <div class="chips">${r.cat.map(x => `<span class="chip">${catOf(x.key).emoji} ${esc(catOf(x.key).label)}<span>${Math.round(x.p * 100)}%</span></span>`).join('')}
+        ${r.color.map(x => `<span class="chip">${esc(cap(x.key))}<span>${Math.round(x.p * 100)}%</span></span>`).join('')}
+        <span class="chip">${esc(cap(r.material.key))}</span>${r.feature ? `<span class="chip">${esc(r.feature)}</span>` : ''}</div>
+        <span class="small muted">Filled in the form for you. Change anything that's wrong.</span></div>`;
+      $('#ca').value = c.key; $('#co').value = r.color[0].key;
+      if (!$('#ti').value) $('#ti').value = r.title;
+      if (!$('#de').value) $('#de').value = r.description;
+    } catch (e) { console.error(e); $('#airesult').innerHTML = `<div class="err">The AI couldn't read the photo (${esc(errMsg(e))}). You can still fill the form by hand.</div>`; }
+  };
+  $('#nf').onsubmit = async e => {
+    e.preventDefault(); $('#nerr').innerHTML = '';
+    const row = { user_id: state.user.id, kind, title: $('#ti').value.trim(), description: $('#de').value.trim(), ai_description: aiDesc,
+      category: $('#ca').value, color: $('#co').value, zone: $('#zo').value, city: $('#ci').value.trim(), event_date: $('#da').value,
+      verify_question: L ? '' : $('#vq').value.trim() };
+    if (/(\+?\d[\d\s\-()]{8,})/.test(row.description)) return $('#nerr').innerHTML = `<div class="err">Please remove the phone number. People will contact you through the Foundly chat.</div>`;
+    const btn = $('#sub'); btn.disabled = true; btn.textContent = 'AI is preparing your post…';
+    try {
+      [row.text_emb] = await AI.embedTexts([itemText(row)]);
+      if (photo) { if (!imageEmb) imageEmb = await AI.embedImage(photo); row.image_emb = imageEmb; btn.textContent = 'Uploading photo…'; row.photo_url = await api.uploadPhoto(state.user.id, photo); }
+      btn.textContent = 'Posting…';
+      const id = await api.createItem(row);
+      toast('Posted. Here are the matches.');
+      location.hash = `#/item/${id}`;
+    } catch (er) { console.error(er); $('#nerr').innerHTML = `<div class="err">Couldn't post: ${esc(errMsg(er))}</div>`; btn.disabled = false; btn.textContent = 'Post and find matches'; }
+  };
+}
+
+// ---------------------------------------------------------------------
+//  Item page with AI matches
+// ---------------------------------------------------------------------
+function whyHTML(m){
+  return `<div class="why">${m.parts.map(p => `<span>${esc(p.label)}</span><div class="bar"><i style="width:${Math.round(p.v * 100)}%"></i></div><span>${Math.round(p.v * 100)}</span>`).join('')}</div>`;
+}
+async function findMatches(item, statusEl){
+  const other = item.kind === 'lost' ? 'found' : 'lost';
+  const cands = (await api.candidates(other)).filter(c => !item.user_id || c.user_id !== item.user_id);
+  await ensureEmbeddings([item, ...cands], on => { if (statusEl) statusEl.classList.toggle('hidden', !on); });
+  return cands.map(c => ({ item: c, m: matchScore(item, c) })).filter(x => x.m.pct >= 25).sort((a, b) => b.m.pct - a.m.pct).slice(0, 12);
+}
+
+async function renderItem(id){
+  const it = await api.getItem(id);
+  if (!it) { app.innerHTML = `<div class="wrap block"><h2>This post doesn't exist anymore</h2><a href="#/">Back to the board</a></div>`; return; }
+  const mine = state.user && it.user_id === state.user.id;
+  const L = it.kind === 'lost';
+  app.innerHTML = `<div class="wrap">
+    <div class="itemgrid">
+      <div class="bigpic">${picHTML(it)}</div>
+      <div>
+        ${kindPill(it)}
+        <h1 style="font-size:clamp(1.8rem,4vw,2.6rem);margin-top:8px">${esc(it.title)}</h1>
+        ${it.description ? `<p>${esc(it.description)}</p>` : ''}
+        ${it.ai_description ? `<div class="aibox small"><b>AI description:</b> ${esc(it.ai_description)}</div>` : ''}
+        <dl class="facts">
+          <dt>Category</dt><dd>${catOf(it.category).emoji} ${esc(catOf(it.category).label)}</dd>
+          ${it.color ? `<dt>Colour</dt><dd>${esc(cap(it.color))}</dd>` : ''}
+          <dt>Where</dt><dd>${esc(placeText(it))}</dd>
+          <dt>${L ? 'Lost' : 'Found'}</dt><dd>${esc(new Date(it.event_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}</dd>
+          <dt>Posted by</dt><dd>${esc(mine ? 'You' : it.author)}</dd>
+        </dl>
+        <div class="btns" id="acts"></div>
+      </div>
+    </div>
+    <section class="block" style="padding-top:0">
+      <h2>${mine ? 'AI matches for your post' : L ? 'Found items that look similar' : 'Lost posts that look similar'}</h2>
+      <p class="muted">The score combines the photos, the meaning of the descriptions, category, place and dates.</p>
+      <div id="mstat" class="hidden">${aiStatusHTML()}<p class="small muted">Preparing AI comparisons…</p></div>
+      <div class="matches" id="ml"><p class="muted">Looking for matches…</p></div>
+    </section></div>${footer()}`;
+  bindAIProgress($('#mstat'));
+  const acts = $('#acts');
+  if (it.status !== 'open') acts.innerHTML = `<div class="ok">This item is back with its owner.</div>`;
+  else if (mine) {
+    acts.innerHTML = `<button class="btn" id="close">${L ? 'I found it myself' : 'Owner already got it'}</button><button class="btn ghost" id="del">Delete post</button>`;
+    $('#close').onclick = async () => { await api.setStatus(it.id, 'returned'); toast('Marked as returned'); route(); };
+    $('#del').onclick = async () => { if (confirm('Delete this post?')) { await api.deleteItem(it.id); location.hash = '#/my'; } };
+  } else if (!L) acts.innerHTML = `<button class="btn primary" id="claim">This is mine!</button>`;
+  else acts.innerHTML = `<button class="btn found" id="ifound">I found this</button>`;
+  if ($('#claim')) $('#claim').onclick = () => claimFlow(it, null, null);
+  if ($('#ifound')) $('#ifound').onclick = () => foundFlow(it, null, null);
+
+  let res;
+  try { res = await findMatches(it, $('#mstat')); }
+  catch (e) { $('#ml').innerHTML = `<div class="err">Matching failed: ${esc(errMsg(e))}</div>`; return; }
+  $('#ml').innerHTML = res.length ? res.map(({ item: c, m }, idx) => `
+    <div class="match">
+      <a class="thumb" href="#/item/${c.id}">${picHTML(c)}</a>
+      <div>
+        <span class="bigpct ${pctClass(m.pct)}">${m.pct}%</span>
+        ${kindPill(c)} <h3 style="margin-top:4px"><a href="#/item/${c.id}">${esc(c.title)}</a></h3>
+        <div class="small muted">${esc(placeText(c))}, ${esc(ago(c.event_date))}</div>
+        ${c.description ? `<p class="small" style="margin:6px 0 0">${esc(c.description)}</p>` : ''}
+        <details ${idx === 0 ? 'open' : ''}><summary class="small">Why this score</summary>${whyHTML(m)}</details>
+        ${it.status === 'open' && state.user && c.user_id !== state.user.id ? (c.kind === 'found'
+          ? `<button class="btn primary small" data-claim="${c.id}" data-pct="${m.pct}">This is mine!</button>`
+          : mine ? `<button class="btn found small" data-notify="${c.id}" data-pct="${m.pct}">Tell the owner</button>` : '') : ''}
+      </div></div>`).join('')
+    : `<div class="empty">No similar posts yet. Foundly will check again every time someone posts. Come back to this page later.</div>`;
+  $('#ml').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const c = res.find(x => x.item.id == (b.dataset.claim || b.dataset.notify)).item;
+    if (b.dataset.claim) claimFlow(c, mine && L ? it : null, +b.dataset.pct);
+    else foundFlow(c, it, +b.dataset.pct);
+  };
+}
+
+// owner says "This is mine!" about a found item
+async function claimFlow(found, myLost, pct){
+  if (!state.user) { sessionStorage.setItem('foundly-next', location.hash); location.hash = '#/login'; return; }
+  const my = myLost ? [myLost] : (await api.myItems(state.user.id)).filter(i => i.kind === 'lost' && i.status === 'open');
+  const box = modal(`<h3>Is this yours?</h3>
+    <p class="muted small">The finder will check your answer. Your contacts stay hidden; after they accept you'll chat here.</p>
+    <div class="q aibox"><b>Finder's question:</b> ${esc(found.verify_question || 'Describe a detail only the owner would know.')}</div>
+    <div class="field"><label for="ans">Your answer</label><input id="ans" type="text" maxlength="300" required></div>
+    <div class="field"><label for="msg">Message to the finder (optional)</label><textarea id="msg" maxlength="500" placeholder="Thank you so much! When could I pick it up?"></textarea></div>
+    ${my.length ? `<div class="field"><label for="lk">Link your lost post</label><select id="lk"><option value="">No link</option>${my.map(i => `<option value="${i.id}" ${myLost && i.id === myLost.id ? 'selected' : ''}>${esc(i.title)}</option>`).join('')}</select></div>` : ''}
+    <div id="cerr"></div>
+    <div class="btns"><button class="btn primary" id="send">Send to finder</button><button class="btn" id="cx">Cancel</button></div>`);
+  $('#cx', box).onclick = closeModal;
+  $('#send', box).onclick = async () => {
+    const ans = $('#ans', box).value.trim(); if (!ans) return $('#cerr', box).innerHTML = `<div class="err">Answer the finder's question first.</div>`;
+    const lk = $('#lk', box) ? +$('#lk', box).value || null : null;
+    let score = pct;
+    if (score == null && lk) { try { const l = await api.getItem(lk), f = await api.getItem(found.id); await ensureEmbeddings([l, f]); score = matchScore(l, f).pct; } catch {} }
+    try { await api.createClaim(found.id, lk, ans, $('#msg', box).value.trim(), score ?? null); closeModal(); toast('Sent. The finder will reply in your Inbox.'); location.hash = '#/inbox'; }
+    catch (e) { $('#cerr', box).innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+  };
+}
+// finder says "I found this" about a lost post
+async function foundFlow(lost, myFound, pct){
+  if (!state.user) { sessionStorage.setItem('foundly-next', location.hash); location.hash = '#/login'; return; }
+  const my = myFound ? [myFound] : (await api.myItems(state.user.id)).filter(i => i.kind === 'found' && i.status === 'open');
+  if (!my.length) {
+    const box = modal(`<h3>First, post what you found</h3><p class="muted">Add a photo of the item so the owner can recognise it. Then you can notify them.</p>
+      <div class="btns"><a class="btn found" href="#/new/found">Report a found item</a><button class="btn" id="cx">Cancel</button></div>`);
+    $('#cx', box).onclick = closeModal; return;
+  }
+  const box = modal(`<h3>Tell the owner</h3>
+    <p class="muted small">They'll see your found post and can accept to start a private chat.</p>
+    <div class="field"><label for="fk">Which of your found posts is it?</label><select id="fk">${my.map(i => `<option value="${i.id}">${esc(i.title)}</option>`).join('')}</select></div>
+    <div class="field"><label for="msg">Message (optional)</label><textarea id="msg" maxlength="500" placeholder="I think I found your item. It's at the school office."></textarea></div>
+    <div id="cerr"></div>
+    <div class="btns"><button class="btn found" id="send">Notify owner</button><button class="btn" id="cx">Cancel</button></div>`);
+  $('#cx', box).onclick = closeModal;
+  $('#send', box).onclick = async () => {
+    try { await api.createClaim(+$('#fk', box).value, lost.id, '', $('#msg', box).value.trim(), pct ?? null); closeModal(); toast('The owner was notified.'); location.hash = '#/inbox'; }
+    catch (e) { $('#cerr', box).innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+  };
+}
+
+// ---------------------------------------------------------------------
+//  My items
+// ---------------------------------------------------------------------
+async function renderMy(){
+  const items = await api.myItems(state.user.id);
+  app.innerHTML = `<div class="wrap block">
+    <h2>My items</h2>
+    <div class="btns" style="margin-bottom:8px"><a class="btn lost" href="#/new/lost">I lost something</a><a class="btn found" href="#/new/found">I found something</a></div>
+    <div id="mstat" class="hidden">${aiStatusHTML()}</div>
+    <div class="rail" id="rail">${items.length ? items.map(i => tagCard(i)).join('') : ''}</div>
+    ${items.length ? '<p class="small muted" style="margin-top:20px">The number on each tag is its best AI match.</p>' : `<div class="empty">You haven't posted anything yet.</div>`}
+  </div>${footer()}`;
+  bindAIProgress($('#mstat'));
+  // show best-match % on each open tag
+  const open = items.filter(i => i.status === 'open'); if (!open.length) return;
+  try {
+    const all = await api.allWithEmb();
+    await ensureEmbeddings([...open, ...all.filter(a => open.some(o => o.kind !== a.kind && o.user_id !== a.user_id))], on => $('#mstat')?.classList.toggle('hidden', !on));
+    $('#rail').innerHTML = items.map(i => {
+      if (i.status !== 'open') return tagCard(i);
+      const best = Math.max(0, ...all.filter(a => a.kind !== i.kind && a.user_id !== i.user_id).map(a => matchScore(i, a).pct));
+      return tagCard(i, best >= 25 ? best : null);
+    }).join('');
+  } catch (e) { console.warn(e); }
+}
+
+// ---------------------------------------------------------------------
+//  Inbox & chat
+// ---------------------------------------------------------------------
+async function renderInbox(){
+  const cl = await api.myClaims(); const me = state.user.id;
+  const other = c => c.owner_id === me ? c.finder?.display_name : c.owner?.display_name;
+  const incoming = cl.filter(c => c.status === 'pending' && c.initiated_by !== me);
+  const waiting = cl.filter(c => c.status === 'pending' && c.initiated_by === me);
+  const chats = cl.filter(c => ['accepted', 'returned'].includes(c.status));
+  const rejected = cl.filter(c => c.status === 'rejected');
+  const card = (c, body) => `<div class="claim"><div style="display:flex;gap:12px;align-items:center">
+      <div class="thumb" style="width:56px;height:56px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:#f3f5f8;font-size:1.8rem;flex:none">${picHTML(c.found || {})}</div>
+      <div><b><a href="#/item/${c.found?.id}">${esc(c.found?.title || 'Item')}</a></b><div class="small muted">with ${esc(other(c))}${c.score != null ? `, AI match ${c.score}%` : ''}</div></div></div>${body}</div>`;
+  app.innerHTML = `<div class="wrap block" style="max-width:760px">
+    <h2>Inbox</h2>
+    <h3>Waiting for your answer</h3>
+    ${incoming.length ? incoming.map(c => card(c, c.owner_id === me
+      ? `<p>${esc(other(c))} thinks they found your item.</p>${c.message ? `<div class="q">"${esc(c.message)}"</div>` : ''}
+         <div class="btns"><button class="btn primary small" data-acc="${c.id}">Yes, start chat</button><button class="btn small" data-rej="${c.id}">Not mine</button></div>`
+      : `<div class="q"><b>Your question:</b> ${esc(c.found?.verify_question || '')}<br><b>Their answer:</b> ${esc(c.answer || '(no answer)')}</div>
+         ${c.message ? `<div class="q">"${esc(c.message)}"</div>` : ''}
+         <div class="btns"><button class="btn primary small" data-acc="${c.id}">Answer is right, start chat</button><button class="btn small" data-rej="${c.id}">Decline</button></div>`)).join('')
+      : `<p class="muted">Nothing to answer right now.</p>`}
+    <h3 style="margin-top:26px">Chats</h3>
+    ${chats.length ? chats.map(c => card(c, `<p class="status" style="color:${c.status === 'returned' ? 'var(--found)' : 'var(--primary)'}">${c.status === 'returned' ? 'Returned to owner' : 'Chat open'}</p><a class="btn small" href="#/chat/${c.id}">Open chat</a>`)).join('') : `<p class="muted">Chats open here once a claim is accepted.</p>`}
+    ${waiting.length ? `<h3 style="margin-top:26px">Sent, waiting for reply</h3>` + waiting.map(c => card(c, `<p class="small muted">Waiting for ${esc(other(c))} to answer.</p>`)).join('') : ''}
+    ${rejected.length ? `<h3 style="margin-top:26px">Declined</h3>` + rejected.map(c => card(c, `<p class="small muted">This claim was declined.</p>`)).join('') : ''}
+  </div>`;
+  app.querySelectorAll('[data-acc],[data-rej]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.acc || b.dataset.rej, acc = !!b.dataset.acc;
+    try { await api.respondClaim(+id, acc); refreshBadge(); if (acc) location.hash = `#/chat/${id}`; else route(); } catch (e) { toast(errMsg(e)); }
+  });
+}
+
+async function renderChat(id){
+  const c = await api.getClaim(id);
+  if (!c) { app.innerHTML = `<div class="wrap block"><h2>Chat not found</h2><a href="#/inbox">Back to Inbox</a></div>`; return; }
+  const me = state.user.id, other = c.owner_id === me ? c.finder?.display_name : c.owner?.display_name;
+  app.innerHTML = `<div class="wrap chat">
+    <div class="chathead"><a href="#/inbox" class="small">Inbox</a>
+      <h3 style="margin:4px 0 2px">${esc(c.found?.title || 'Item')}</h3>
+      <div class="small muted">Chat with ${esc(other)}. Meet in a public place, like the school office. Never share your home address.</div>
+      ${c.status === 'accepted' ? `<button class="btn found small" id="ret" style="margin-top:8px">It's back with the owner</button>` : `<div class="ok small">Returned. Thanks for helping!</div>`}
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <form class="composer" id="cf"><input type="text" id="mi" maxlength="1000" placeholder="Write a message" aria-label="Message" autocomplete="off"><button class="btn primary">Send</button></form>
+  </div>`;
+  const intro = `<div class="sys">${c.message ? `First message: "${esc(c.message)}"` : 'Claim accepted. Say hi!'}</div>`;
+  let last = '';
+  const load = async () => {
+    const ms = await api.messages(c.id); const sig = ms.length + ':' + (ms.at(-1)?.id || '');
+    if (sig === last) return; last = sig;
+    const box = $('#msgs'); if (!box) return;
+    box.innerHTML = intro + ms.map(m => `<div class="msg ${m.sender_id === me ? 'me' : ''}">${esc(m.body)}<span class="t">${new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  };
+  await load();
+  const t = setInterval(() => load().catch(() => {}), 3000); cleanup.push(() => clearInterval(t));
+  $('#cf').onsubmit = async e => {
+    e.preventDefault(); const v = $('#mi').value.trim(); if (!v) return;
+    $('#mi').value = '';
+    try { await api.sendMessage(c.id, v); await load(); } catch (er) { toast(errMsg(er)); $('#mi').value = v; }
+  };
+  if ($('#ret')) $('#ret').onclick = async () => { await api.markReturned(c.id); toast('Marked as returned 🎉'); route(); };
+}
+
+// ---------------------------------------------------------------------
+//  AI demo for the jury
+// ---------------------------------------------------------------------
+const PRESETS = {
+  airpods: ['White AirPods Pro case', 'Lost my AirPods after PE class. White case, small scratch on the lid.', 'earbuds', 'school-gym',
+            'Small white box with earphones', 'Found a little white plastic box near the sports hall, two wireless earphones inside.', 'earbuds', 'school-gym'],
+  backpack: ['Black backpack with a panda keychain', 'Black school backpack, a panda keychain on the zipper, math textbook inside.', 'backpack', 'transport',
+             'Dark bag with a toy bear on it', 'Someone left a dark school bag on bus #92. A small black-and-white bear toy is hanging from it.', 'backpack', 'transport'],
+  control: ['White AirPods Pro case', 'Lost my AirPods after PE class. White case, small scratch on the lid.', 'earbuds', 'school-gym',
+            'Red umbrella', 'Folding red umbrella left on a chair in the library.', 'umbrella', 'school-library'],
+};
+async function renderDemo(){
+  const isDemo = state.user && state.user.username?.startsWith('demo-');
+  app.innerHTML = `<div class="wrap block">
+    <h2>Same item, different words</h2>
+    <p class="muted prose">People describe things in their own way. A keyword search misses the match, but Foundly's AI compares meaning and photos. Try it: edit the texts or add photos.</p>
+    <div class="toolbar"><span class="small">Examples:</span>
+      <div class="seg" id="pre"><button class="on" data-p="airpods">Earbuds</button><button data-p="backpack">Backpack</button><button data-p="control">Different items</button></div></div>
+    <div class="vs">
+      ${['a', 'b'].map((s, i) => `<div class="tagwrap" style="margin-top:22px"><div class="tag ${i ? 'found' : 'lost'}" style="padding-bottom:18px">
+        <span class="kind ${i ? 'found' : 'lost'}">${i ? 'Found' : 'Lost'}</span>
+        <div class="field" style="margin-top:8px"><label for="t${s}">Title</label><input id="t${s}" type="text"></div>
+        <div class="field"><label for="d${s}">Description</label><textarea id="d${s}"></textarea></div>
+        <div class="btns"><label class="btn small" style="margin:0">Add photo<input type="file" accept="image/*" id="p${s}" class="hidden"></label><span id="pn${s}" class="small muted" style="align-self:center"></span></div>
+      </div></div>`).join('')}
+    </div>
+    <div style="margin-top:18px">${aiStatusHTML()}<button class="btn primary" id="cmp">Compare</button></div>
+    <div id="out"></div>
+    ${isDemo ? `<div class="panel" style="margin-top:30px"><h3>Before presenting</h3><p class="small muted">Removes demo chats and claims and reopens the sample posts.</p><button class="btn small" id="rst">Reset demo data</button></div>` : ''}
+  </div>`;
+  bindAIProgress(app);
+  AI.load().catch(() => {});
+  const photos = { a: null, b: null }; let meta = {};
+  const setPreset = k => { const p = PRESETS[k]; $('#ta').value = p[0]; $('#da').value = p[1]; $('#tb').value = p[4]; $('#db').value = p[5]; meta = { ca: p[2], za: p[3], cb: p[6], zb: p[7] }; $('#out').innerHTML = ''; };
+  setPreset('airpods');
+  $('#pre').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('#pre').children].forEach(x => x.classList.toggle('on', x === b)); setPreset(b.dataset.p); };
+  ['a', 'b'].forEach(s => $('#p' + s).onchange = async () => { const f = $('#p' + s).files[0]; if (!f) return; const blob = await photoEditor(f); if (blob) { photos[s] = blob; $('#pn' + s).textContent = 'Photo added'; } });
+  $('#cmp').onclick = async () => {
+    const btn = $('#cmp'); btn.disabled = true; btn.textContent = 'Comparing…';
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const A = { kind: 'lost', title: $('#ta').value, description: $('#da').value, category: meta.ca, zone: meta.za, city: 'Almaty', event_date: today };
+      const B = { kind: 'found', title: $('#tb').value, description: $('#db').value, category: meta.cb, zone: meta.zb, city: 'Almaty', event_date: today };
+      // in the demo the AI guesses the category from text, so editing texts changes it too
+      const L = await AI.labels();
+      [A.text_emb, B.text_emb] = await AI.embedTexts([`${A.title}. ${A.description}`, `${B.title}. ${B.description}`]);
+      const guess = e => L.cat.map(c => [c.key, dot(c.emb, e)]).sort((x, y) => y[1] - x[1])[0][0];
+      A.category = guess(A.text_emb); B.category = guess(B.text_emb);
+      if (photos.a) A.image_emb = await AI.embedImage(photos.a);
+      if (photos.b) B.image_emb = await AI.embedImage(photos.b);
+      const m = matchScore(A, B), kw = keywordScore(A.title + ' ' + A.description, B.title + ' ' + B.description);
+      $('#out').innerHTML = `<div class="result">
+        <div class="panel"><h3>Keyword search</h3><div class="score" style="color:#7B8494">${kw.pct}%</div>
+          <p class="small muted">Words in common: ${kw.common.length ? esc(kw.common.join(', ')) : 'none'}</p></div>
+        <div class="panel" style="border:3px solid ${m.pct >= 70 ? 'var(--found)' : 'var(--line)'}"><h3>Foundly AI</h3><div class="score ${pctClass(m.pct)}" style="color:${m.pct >= 70 ? 'var(--found)' : m.pct >= 45 ? '#B26B00' : '#7B8494'}">${m.pct}%</div>
+          <p class="small"><b>${m.pct >= 70 ? 'Probably the same item.' : m.pct >= 45 ? 'Could be the same item.' : 'Probably different items.'}</b> AI reads both as: ${esc(catOf(A.category).label)} and ${esc(catOf(B.category).label)}.</p>
+          ${whyHTML(m)}</div></div>`;
+    } catch (e) { $('#out').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; }
+    btn.disabled = false; btn.textContent = 'Compare';
+  };
+  if ($('#rst')) $('#rst').onclick = async () => { if (!confirm('Reset demo data?')) return; try { await api.resetDemo(); await api.claimDemo(); refreshBadge(); toast('Demo data reset'); } catch (e) { toast(errMsg(e)); } };
+}
+
+// ---------------------------------------------------------------------
+//  Statistics
+// ---------------------------------------------------------------------
+async function renderStats(){
+  const s = await api.stats();
+  const total = s.lost + s.found;
+  const hb = (rows, label) => { const max = Math.max(1, ...rows.map(r => r.n)); return `<div class="hbars">${rows.slice(0, 8).map(r => `<span class="small">${esc(label(r.key))}</span><div class="bar"><i style="width:${100 * r.n / max}%"></i></div><b class="small">${r.n}</b>`).join('')}</div>`; };
+  const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); days.push({ d, n: (s.by_day.find(x => String(x.day).slice(0, 10) === d) || {}).n || 0 }); }
+  const dmax = Math.max(1, ...days.map(d => d.n));
+  app.innerHTML = `<div class="wrap block">
+    <h2>Foundly in numbers</h2>
+    <div class="kpis">
+      <div class="kpi"><b>${total}</b><span class="muted">posts</span></div>
+      <div class="kpi"><b style="color:var(--lost)">${s.lost}</b><span class="muted">lost reports</span></div>
+      <div class="kpi"><b style="color:#8a6a00">${s.found}</b><span class="muted">found reports</span></div>
+      <div class="kpi"><b style="color:var(--found)">${s.returned}</b><span class="muted">items returned</span></div>
+    </div>
+    <div class="twocol">
+      <div class="panel"><h3>What gets lost most</h3>${hb(s.by_category, k => catOf(k).emoji + ' ' + catOf(k).label)}</div>
+      <div class="panel"><h3>Where things are lost and found</h3>${hb(s.by_zone, k => ZONE[k] || k)}</div>
+    </div>
+    <div class="panel" style="margin-top:20px"><h3>New posts, last 14 days</h3>
+      <div class="cols">${days.map(d => `<div style="height:${100 * d.n / dmax}%" title="${d.d}: ${d.n}">${d.n ? `<span>${d.n}</span>` : ''}</div>`).join('')}</div>
+      <div class="collabels">${days.map((d, i) => `<span>${i % 2 ? '' : new Date(d.d).getDate()}</span>`).join('')}</div></div>
+    <p class="small muted" style="margin-top:16px">${s.claims} ${s.claims === 1 ? 'claim' : 'claims'} sent so far, ${s.accepted} confirmed by finders. ${s.users} ${s.users === 1 ? 'person uses' : 'people use'} Foundly.</p>
+  </div>${footer()}`;
+}
+
+function renderPrivacy(){
+  app.innerHTML = `<div class="wrap block prose">
+    <h2>How Foundly protects you</h2>
+    <ul>
+      <li><b>No face recognition.</b> The AI only looks at objects: category, colour, material. Before uploading, you can brush over faces, names and documents to pixelate them.</li>
+      <li><b>No exact locations.</b> Posts show a rough area such as "School: library" and a city, never coordinates or addresses.</li>
+      <li><b>No public contacts.</b> Profiles show only a display name. People talk in a private Foundly chat that opens only after the finder accepts a claim.</li>
+      <li><b>Owner check.</b> The finder asks a question only the real owner can answer, so items go back to the right person.</li>
+      <li><b>AI runs on your device.</b> Photos are analysed in your browser with the open CLIP model. No photo is sent to an AI company.</li>
+      <li><b>Safe handover.</b> Meet in a public place, like the school office or a teacher's desk.</li>
+    </ul>
+  </div>`;
+}
+
+boot();
+</script>
+</body>
+</html>
